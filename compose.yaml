@@ -1,0 +1,93 @@
+name: search-gateway
+services:
+  redis:
+    image: docker.io/valkey/valkey@sha256:b027235326507cfdade9b6684056ec1d0b0c0757412e628245129b5d7b788618
+    restart: unless-stopped
+    command: valkey-server --save 30 1 --loglevel warning
+    volumes:
+      - valkey-data:/data
+    networks: [searxnet]
+  searxng:
+    image: docker.io/searxng/searxng@sha256:cd8812607ab73730a0b1a0dc4990223fe1b9e383f6f35947114d0bef7f8bb441
+    restart: unless-stopped
+    expose: ["8080"]
+    volumes:
+      - ./searxng/config:/etc/searxng:rw
+    environment:
+      - SEARXNG_SECRET=${SEARXNG_SECRET:?run setup.py}
+      - SEARXNG_REDIS_URL=redis://redis:6379/0
+      - UWSGI_WORKERS=4
+      - UWSGI_THREADS=4
+    depends_on: [redis]
+    networks: [searxnet]
+  mcp:
+    image: docker.io/isokoliuk/mcp-searxng@sha256:4f0704ca4b2cad575db6b16d559a84ed9b9574099b7efb1f8023f1e0dcb588b5
+    restart: unless-stopped
+    expose: ["3000"]
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - MCP_HTTP_PORT=3000
+      - MCP_HTTP_HOST=0.0.0.0
+      - SEARXNG_MAX_RESULTS=10
+      - SEARCH_CACHE_TTL_MS=600000
+      - SEARXNG_TIMEOUT_MS=15000
+    depends_on: [searxng]
+    networks: [searxnet]
+  caddy:
+    image: docker.io/library/caddy@sha256:834468128c7696cec0ceea6172f7d692daf645ae51983ca76e39da54a97c570d
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-4040}:8080"
+    volumes:
+      - ./searxng/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    environment:
+      - API_KEY=${API_KEY:?run setup.py}
+    depends_on: [searxng, mcp, search-gateway]
+    networks: [searxnet]
+  search-gateway:
+    build: ./gateway
+    restart: unless-stopped
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - VALKEY_URL=redis://redis:6379/1
+      - RERANK_MODEL=BAAI/bge-reranker-v2-m3
+      - EMBED_MODEL=intfloat/multilingual-e5-small
+      - ONNX_DIR=/models/onnx
+      - OMP_NUM_THREADS=8
+      - FETCH_TIMEOUT=10
+      - ZIM_DIR=/zim
+      - WIKIPEDIA_LANGUAGES=${WIKIPEDIA_LANGUAGES-ru,en}
+      - CRAWL4AI_URL=http://crawl4ai:11235
+      - CRAWL4AI_TOKEN=${CRAWL4AI_TOKEN:?run setup.py}
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+      - ${ONNX_DIR:-./onnx}:/models/onnx:ro
+      - ${ZIM_DIR:-./zim_library}:/zim:ro
+    expose: ["8000"]
+    networks: [searxnet]
+    depends_on: [crawl4ai, searxng]
+    deploy:
+      resources:
+        limits:
+          memory: 6g
+  crawl4ai:
+    image: unclecode/crawl4ai@sha256:84751dab794259db05d5bd4e5c766a8041a65f0554326e4516e620abdf2fa18b
+    restart: unless-stopped
+    shm_size: 1g
+    environment:
+      - CRAWL4AI_API_TOKEN=${CRAWL4AI_TOKEN:?run setup.py}
+    expose: ["11235"]
+    networks: [searxnet]
+    deploy:
+      resources:
+        limits:
+          memory: 4g
+networks:
+  searxnet:
+volumes:
+  caddy-data:
+  caddy-config:
+  valkey-data:
+  hf-cache:

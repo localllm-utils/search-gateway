@@ -1,0 +1,39 @@
+{
+    auto_https off
+    admin off
+}
+:8080 {
+    @mcp_path `path("/" + {env.API_KEY} + "/mcp") || path("/" + {env.API_KEY} + "/mcp/*") || path("/" + {env.API_KEY} + "/health")`
+    handle @mcp_path {
+        uri strip_prefix /{env.API_KEY}
+        reverse_proxy mcp:3000
+    }
+    @mcp_hdr {
+        header Authorization "Bearer {env.API_KEY}"
+        path /mcp /mcp/* /health
+    }
+    handle @mcp_hdr {
+        reverse_proxy mcp:3000
+    }
+    @gw_path `path("/" + {env.API_KEY} + "/gw/*")`
+    handle @gw_path {
+        uri strip_prefix /{env.API_KEY}/gw
+        reverse_proxy search-gateway:8000
+    }
+    @sx_path `path("/" + {env.API_KEY} + "/*") || path("/" + {env.API_KEY})`
+    handle @sx_path {
+        uri strip_prefix /{env.API_KEY}
+        reverse_proxy searxng:8080
+    }
+    @sx_hdr header Authorization "Bearer {env.API_KEY}"
+    handle @sx_hdr {
+        reverse_proxy searxng:8080
+    }
+    @sx_qry query api_key={env.API_KEY}
+    handle @sx_qry {
+        reverse_proxy searxng:8080
+    }
+    handle {
+        respond "Unauthorized: use Authorization: Bearer <key>, ?api_key=<key>, or /<key>/path" 401
+    }
+}

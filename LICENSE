@@ -1,0 +1,27 @@
+Search Gateway Noncommercial License
+
+Copyright (c) 2026 NikitolProject
+All rights reserved.
+
+Permission is granted free of charge to use, run, copy, modify and distribute
+the original Search Gateway software and documentation, including modified
+versions, solely for noncommercial purposes.
+
+Commercial use is prohibited without prior written permission from the
+copyright holder. Commercial use includes using the software in a business
+or for commercial advantage, selling or licensing it for a fee, integrating
+it into a commercial product or service, and operating it for paying clients.
+This restriction applies to hosted deployments, API access and modified
+versions, even when access to the software itself is free.
+
+Every distributed copy or substantial portion of the software must include
+this copyright notice and the full license. Modified versions must identify
+the changes and remain subject to these terms. No other rights are granted.
+
+This license covers only the original materials of Search Gateway.
+Third-party software, container images, models, datasets and other external
+materials remain subject to their respective licenses.
+
+The software is provided as is, without warranties of any kind, express or
+implied. To the extent permitted by law, the copyright holder is not liable
+for damages arising from the use of the software.

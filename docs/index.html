@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Install Search Gateway, understand its local ranking pipeline, and connect your agent over MCP.">
+  <title>Search Gateway · Documentation</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="docs.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#overview">Skip to content</a>
+  <header>
+    <div class="bar">
+      <a class="brand" href="#overview"><span class="mark" aria-hidden="true"></span>Search Gateway</a>
+      <a class="repository" href="https://github.com/localllm-utils/search-gateway">GitHub</a>
+      <button id="menu" aria-controls="sidebar" aria-expanded="false">Menu</button>
+    </div>
+  </header>
+  <div class="layout">
+    <aside id="sidebar">
+      <nav aria-label="Documentation">
+        <p>Get started</p>
+        <a href="#overview">Overview</a>
+        <a href="#install">Installation</a>
+        <a href="#connect">Connect an agent</a>
+        <div class="clients">
+          <a href="#codex">Codex</a>
+          <a href="#claude">Claude Code</a>
+          <a href="#opencode">OpenCode</a>
+          <a href="#pi">Pi</a>
+          <a href="#hermes">Hermes Agent</a>
+          <a href="#vscode">VS Code</a>
+        </div>
+        <p>Under the hood</p>
+        <a href="#ranking">Local ranking</a>
+        <a href="#wikipedia">Wikipedia archives</a>
+        <a href="#fetching">Page extraction</a>
+        <p>Reference</p>
+        <a href="#tools">MCP tools</a>
+        <a href="#troubleshooting">Troubleshooting</a>
+      </nav>
+    </aside>
+    <main>
+      <section id="overview">
+        <div class="hero">
+          <div class="intro">
+            <span class="eyebrow">Self-hosted MCP server</span>
+            <h1>Search Gateway</h1>
+            <p>Give your agent web search and a way to read the passages that answer its question. Search Gateway retrieves sources, ranks text on your machine, and returns links alongside the evidence.</p>
+            <div class="actions"><a class="primary" href="#install">Install locally</a><a href="#connect">Connect an agent</a></div>
+          </div>
+          <div class="art" aria-hidden="true"><canvas id="field"></canvas></div>
+        </div>
+        <div class="summary">
+          <div><code>search</code><p>Find sources across search engines. Choose snippets, relevant passages, or the start of each page.</p></div>
+          <div><code>read_url</code><p>Read a known URL as clean text. Add a question to locate the relevant part of a long document.</p></div>
+        </div>
+        <div class="flow" aria-label="How a search works">
+          <div><strong>Find</strong><span>SearXNG</span></div>
+          <div><strong>Read</strong><span>HTTP · ZIM · Browser</span></div>
+          <div><strong>Rank</strong><span>BM25 · E5 · BGE</span></div>
+          <div><strong>Return</strong><span>Text + source URL</span></div>
+        </div>
+      </section>
+      <section id="install">
+        <h2>Installation</h2>
+        <p>Start Docker and check that you have Compose v2.20+, Python 3.9+, curl, Git, and an internet connection. The stack runs on Linux AMD64 or ARM64. On macOS, use Docker Desktop or OrbStack.</p>
+        <h3>Run the installer</h3>
+        <div class="block"><div class="label">Terminal</div><pre><code>git clone https://github.com/localllm-utils/search-gateway.git
+cd search-gateway
+./install</code></pre></div>
+        <p>Press Enter to skip the Wikipedia download, or select Russian, English, or both. The installer downloads and verifies the ONNX models, creates keys in <code>.env</code>, builds the gateway, and starts the six services. It checks that Caddy can reach both MCP tools.</p>
+        <details><summary>Unattended installation and network access</summary>
+          <div class="block"><div class="label">Choose one command</div><pre><code>./install --yes
+./install --wiki ru
+./install --wiki en
+./install --wiki both
+./install --yes --lan</code></pre></div>
+          <p>Use <code>--yes</code> for a noninteractive install without Wikipedia. The default listener is <code>127.0.0.1:4040</code>. Use <code>--lan</code> for a trusted network. It binds to every interface. Caddy serves plain HTTP, so use a secure tunnel or TLS proxy for untrusted networks.</p>
+        </details>
+        <h3>Verify the installation</h3>
+        <div class="block"><div class="label">Terminal</div><pre><code>./install --check
+docker compose ps</code></pre></div>
+        <p>The check lists the MCP tools and runs a live search for Python documentation. The check passes when the response contains a URL and extracted text. To stop the stack, run <code>docker compose down</code> from the same directory.</p>
+      </section>
+      <section id="connect">
+        <h2>Connect an agent</h2>
+        <p>Use <strong>Streamable HTTP</strong>. Replace <code>&lt;API_KEY&gt;</code> in each example with the value of <code>API_KEY</code> from the gateway’s <code>.env</code>. The entire URL is a credential. Keep it out of shared configuration files and chat messages.</p>
+        <div class="block"><div class="label">Gateway endpoint</div><pre><code>http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp</code></pre></div>
+        <p>For a client on another machine, replace <code>127.0.0.1</code> with the gateway host and use a reachable listener. For a container, the loopback address refers to that container. Docker Desktop provides <code>host.docker.internal</code> for reaching the host.</p>
+        <div class="note"><strong>Which endpoint?</strong> The <code>/gw/mcp</code> path exposes Search Gateway. The shorter <code>/mcp</code> path connects to a separate SearXNG server with different tools.</div>
+        <div id="guides">
+          <div class="tabs" aria-label="Choose an MCP client"></div>
+          <article id="codex">
+            <h3>Codex</h3>
+            <p>Register the HTTP server in a terminal. The second command lists your configured servers. Start a new Codex session and check <code>/mcp</code> for <code>search-gateway</code>.</p>
+            <div class="block"><div class="label">Terminal</div><pre><code>codex mcp add search-gateway --url 'http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp'
+codex mcp list</code></pre></div>
+            <a class="source" href="https://developers.openai.com/codex/mcp/">Codex MCP documentation</a>
+          </article>
+          <article id="claude">
+            <h3>Claude Code</h3>
+            <p>Use user scope to make the server available across projects. For just the current project, use <code>--scope local</code>. In Claude Code, run <code>/mcp</code> to inspect the connection.</p>
+            <div class="block"><div class="label">Terminal</div><pre><code>claude mcp add --transport http --scope user search-gateway 'http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp'
+claude mcp list</code></pre></div>
+            <a class="source" href="https://code.claude.com/docs/en/mcp">Claude Code MCP documentation</a>
+          </article>
+          <article id="opencode">
+            <h3>OpenCode</h3>
+            <p>Merge this entry into <code>~/.config/opencode/opencode.json</code>. The remote type selects Streamable HTTP. Restart OpenCode and run <code>opencode mcp list</code> to check its status.</p>
+            <div class="block"><div class="label">opencode.json</div><pre><code>{
+  "mcp": {
+    "search-gateway": {
+      "type": "remote",
+      "url": "http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp",
+      "enabled": true
+    }
+  }
+}</code></pre></div>
+            <a class="source" href="https://opencode.ai/docs/mcp-servers/">OpenCode MCP documentation</a>
+          </article>
+          <article id="pi">
+            <h3>Pi</h3>
+            <p>With Pi’s built-in MCP support, register the server globally and expose its tools directly. Use <code>pi mcp list</code> to inspect the connection and restart your session.</p>
+            <div class="block"><div class="label">Terminal</div><pre><code>pi mcp add search-gateway --url 'http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp' --exposure direct
+pi mcp list</code></pre></div>
+            <details><summary>Using pi-mcp-adapter instead?</summary>
+              <p>Run <code>pi install npm:pi-mcp-adapter</code> if you need the extension. Add this entry to <code>~/.config/mcp/mcp.json</code> or use <code>/mcp-adapter edit global</code>. Open <code>/mcp-adapter</code> to inspect the tools. Use one registration method per server.</p>
+              <div class="block"><div class="label">mcp.json</div><pre><code>{
+  "mcpServers": {
+    "search-gateway": {
+      "url": "http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp",
+      "directTools": ["search", "read_url"]
+    }
+  }
+}</code></pre></div>
+            </details>
+            <a class="source" href="https://github.com/nicobailon/pi-mcp-adapter">Pi MCP adapter documentation</a>
+          </article>
+          <article id="hermes">
+            <h3>Hermes Agent</h3>
+            <p>Put the gateway key in <code>~/.hermes/.env</code> as <code>SEARCH_GATEWAY_KEY</code>. Add this entry under <code>mcp_servers</code> in <code>~/.hermes/config.yaml</code>. Hermes expands the variable when it connects. Restart the session and run <code>hermes mcp test search-gateway</code>.</p>
+            <div class="block"><div class="label">config.yaml</div><pre><code>mcp_servers:
+  search-gateway:
+    url: "http://127.0.0.1:4040/${SEARCH_GATEWAY_KEY}/gw/mcp"</code></pre></div>
+            <a class="source" href="https://hermesagent.com/docs/user-guide/features/mcp">Hermes MCP documentation</a>
+          </article>
+          <article id="vscode">
+            <h3>VS Code</h3>
+            <p>Open the Command Palette and run <strong>MCP: Add Server</strong>. Choose HTTP, paste the gateway URL, name it <code>search-gateway</code>, and select user scope. Run <strong>MCP: List Servers</strong> to start the server and inspect its tools.</p>
+            <div class="block"><div class="label">Server URL</div><pre><code>http://127.0.0.1:4040/&lt;API_KEY&gt;/gw/mcp</code></pre></div>
+            <a class="source" href="https://code.visualstudio.com/docs/agent-customization/mcp-servers">VS Code MCP documentation</a>
+          </article>
+        </div>
+        <h3>Try it in your agent</h3>
+        <div class="block"><div class="label">Example prompt</div><pre><code>Use Search Gateway to find the Python documentation for Path.resolve(). Read the source and quote the passage that explains strict mode. Include the URL.</code></pre></div>
+      </section>
+      <section id="ranking">
+        <h2>Why rank locally?</h2>
+        <p>A search engine can find the right manual and still give your agent a snippet from the wrong section. The gateway reads the page and compares its passages with the original question. That gives the agent a short piece of evidence it can check against the source.</p>
+        <figure class="example">
+          <figcaption>Illustrative example</figcaption>
+          <div class="question">What happens when a path is missing in strict mode?</div>
+          <div class="excerpt">The method resolves symbolic links and makes the path absolute. <mark>With strict mode enabled, a missing path raises an error.</mark> The returned path has no parent directory segments.</div>
+          <p>Only the highlighted sentence answers the question. The surrounding text explains the method in general.</p>
+        </figure>
+        <h3>From results to passages</h3>
+        <dl class="steps">
+          <dt>Candidate selection</dt><dd>SearXNG aggregates several engines. The gateway requests two result pages, normalizes URLs, merges duplicates, and keeps up to two results per domain. It considers up to 30 candidates by default.</dd>
+          <dt>BM25 and E5</dt><dd>BM25 scores exact terms such as <code>Path.resolve</code>. The multilingual E5 model compares the meaning of the query with candidate passages, so “missing path” can match “file does not exist”. The gateway combines their rankings.</dd>
+          <dt>BGE reranker</dt><dd>BGE reads the question and a passage together to score relevance. In <code>highlights</code> mode it reranks shortlisted passages from the leading pages. The gateway normally returns up to three highlights per result.</dd>
+        </dl>
+        <p>Both models run locally in ONNX Runtime. This avoids a separate ranking API and its per-request fees. Search queries still reach the selected search engines and page requests reach the relevant sites.</p>
+        <h3>Choose the initial result order</h3>
+        <table><thead><tr><th>rank</th><th>Candidate order before fetching</th></tr></thead><tbody>
+          <tr><td><code>searx</code></td><td>Default. Start with SearXNG’s order and the gateway’s language preferences. Passage ranking still runs in <code>highlights</code> mode.</td></tr>
+          <tr><td><code>rerank</code></td><td>Use BGE to score each title and snippet against the query before choosing pages.</td></tr>
+          <tr><td><code>rrf</code></td><td>Combine the search and BGE rankings using reciprocal rank fusion. Results near the top of either list get more weight.</td></tr>
+        </tbody></table>
+      </section>
+      <section id="wikipedia">
+        <h2>Local Wikipedia</h2>
+        <p>When an agent opens a Wikipedia article, the gateway can read the stored article directly from a Kiwix ZIM archive. This saves an external page request and lets the agent read a known article URL when Wikipedia is unreachable.</p>
+        <p>The reader matches the language and title in a <code>/wiki/</code> URL, follows article redirects, and extracts the text. A missing article falls back to web retrieval. The archive is a snapshot. Web search itself still uses SearXNG.</p>
+        <h3>Choose storage or freshness</h3>
+        <p>The installer looks up the latest available <code>all_nopic</code> archive for each selected language in the <a href="https://download.kiwix.org/zim/wikipedia/">Kiwix catalog</a>. These text-focused archives can take tens of gigabytes. The installer checks disk space and SHA-256, resumes partial downloads, and stores complete files under <code>zim_library/</code>.</p>
+        <div class="block"><div class="label">Install or update English Wikipedia</div><pre><code>./install --wiki en</code></pre></div>
+        <p>Use <code>--wiki ru</code> for Russian or <code>--wiki both</code> for both languages. Repeating the command checks for a newer release and keeps older archives on disk. Use <code>--wiki none</code> to disable local reading. Cached pages can remain available for up to six hours.</p>
+      </section>
+      <section id="fetching">
+        <h2>Page extraction</h2>
+        <p>Most pages only need a normal HTTP request. The gateway extracts the article body, tables, and available metadata. It also recognizes plain text, Markdown, and PDF documents. For a known URL, call <code>read_url</code> directly to skip the search step.</p>
+        <dl class="steps">
+          <dt>Source-specific readers</dt><dd>For a GitHub repository, the gateway can retrieve its README. For issues and pull requests it can retrieve the discussion. File links resolve to raw content. Reddit threads can be read through their JSON representation.</dd>
+          <dt>Browser fallback</dt><dd>Some pages only populate their content after JavaScript runs. When a normal fetch yields too little content or certain HTTP errors, the gateway can ask Crawl4AI to render the page in a headless browser.</dd>
+          <dt>Page cache</dt><dd>Valkey caches successfully extracted pages by URL for six hours by default. A new question about the same page can reuse the text and select different passages.</dd>
+        </dl>
+        <p>Page fetches run concurrently. If a slow page misses the response window, search can still return its engine snippet and the source URL.</p>
+      </section>
+      <section id="tools">
+        <h2>MCP tools</h2>
+        <h3><code>search</code></h3>
+        <p>Use a natural-language query. The default mode is <code>highlights</code>. Choose <code>fast</code> to skip page downloads, or <code>full</code> to see the beginning of each extracted page.</p>
+        <div class="block"><div class="label">Example tool arguments · JSON</div><pre><code>{
+  "query": "Python pathlib Path.resolve strict mode",
+  "num_results": 3,
+  "mode": "highlights",
+  "rank": "rrf",
+  "language": "en-US",
+  "max_chars": 1600
+}</code></pre></div>
+        <table><thead><tr><th>Argument</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td><code>query</code></td><td>Required. The question or topic to look up.</td></tr>
+          <tr><td><code>num_results</code></td><td>1–15 results. Default 8.</td></tr>
+          <tr><td><code>language</code></td><td>Search locale, such as <code>en-US</code> or <code>ru-RU</code>. The gateway can infer it from the query.</td></tr>
+          <tr><td><code>time_range</code></td><td>Optional freshness filter. Use <code>day</code>, <code>week</code>, <code>month</code>, or <code>year</code>.</td></tr>
+          <tr><td><code>categories</code>, <code>engines</code></td><td>Restrict the search to SearXNG categories or a comma-separated engine list.</td></tr>
+          <tr><td><code>max_chars</code></td><td>Text budget per result. Default 2,000 characters.</td></tr>
+          <tr><td><code>rank</code></td><td>Initial order. Choose <code>searx</code>, <code>rerank</code>, or <code>rrf</code>.</td></tr>
+        </tbody></table>
+        <h3><code>read_url</code></h3>
+        <p>Provide a URL to retrieve clean text. With a query, the gateway selects up to six passages and places them before the page text. Set <code>highlights_only</code> to return just those passages. The default response limit is 10,000 characters.</p>
+        <div class="block"><div class="label">Example tool arguments · JSON</div><pre><code>{
+  "url": "https://docs.python.org/3/library/pathlib.html",
+  "query": "What does strict mode change in Path.resolve?",
+  "highlights_only": true,
+  "max_chars": 2500
+}</code></pre></div>
+      </section>
+      <section id="troubleshooting">
+        <h2>Troubleshooting</h2>
+        <details><summary>The client reports a connection error</summary><p>Run <code>./install --check</code> on the gateway host. If that works, check the hostname, port, and network route from the client. A container has its own loopback interface. For a remote client, confirm the listener is reachable from its network.</p></details>
+        <details><summary>The response is HTTP 401 or the tools are missing</summary><p>Check that the URL contains the gateway’s current <code>API_KEY</code> and ends with <code>/gw/mcp</code>. Select Streamable HTTP and reload the client. The separate SearXNG endpoint has its own tool list.</p></details>
+        <details><summary>The gateway is still starting</summary><p>Run <code>docker compose logs -f search-gateway</code> and wait for <code>models ready</code>. Check <code>docker compose ps</code> for stopped containers. The model files must be readable inside the gateway container.</p></details>
+        <details><summary>Search returns snippets but no page text</summary><p>Check the mode first. With <code>fast</code>, snippets are expected. In other modes the page might be unavailable or slow. Try <code>read_url</code> on the source and inspect <code>docker compose logs crawl4ai</code> if browser rendering fails.</p></details>
+        <details><summary>A Wikipedia download was interrupted</summary><p>Run the same installer command again to resume the partial file. If checksum verification fails, move the damaged file out of <code>zim_library/</code> and retry.</p></details>
+      </section>
+      <footer><span>Search Gateway · NikitolProject</span><a href="https://github.com/localllm-utils/search-gateway/blob/main/LICENSE">Noncommercial license</a><a href="#overview">Back to top</a></footer>
+    </main>
+  </div>
+</body>
+</html>

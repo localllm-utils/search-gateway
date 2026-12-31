@@ -1,0 +1,106 @@
+use_default_settings: true
+
+general:
+  instance_name: "SearXNG"
+
+server:
+  secret_key: "REPLACE_AT_SETUP"
+  limiter: false
+  image_proxy: true
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "auto"
+  formats:
+    - html
+    - json
+  suspended_times:
+    SearxEngineTooManyRequests: 600
+    SearxEngineAccessDenied: 3600
+    SearxEngineCaptcha: 3600
+
+valkey:
+  url: redis://redis:6379/0
+
+outgoing:
+  request_timeout: 5.0
+  max_request_timeout: 10.0
+  pool_connections: 100
+  pool_maxsize: 50
+  enable_http2: true
+
+enabled_plugins:
+  - 'Hash plugin'
+  - 'Self Information'
+  - 'Tracker URL remover'
+  - 'Hostnames plugin'
+
+hostnames:
+  remove:
+    - '(.*\.)?pinterest\..*'
+    - '(.*\.)?facebook\.com'
+    - '(.*\.)?instagram\.com'
+    - '(.*\.)?tiktok\.com'
+  low_priority:
+    - '(.*\.)?zhihu\.com'
+    - '(.*\.)?quora\.com'
+    - '(.*\.)?w3schools\.com'
+    - '(.*\.)?geeksforgeeks\.org'
+  high_priority:
+    - '(.*\.)?github\.com'
+    - '(.*\.)?stackoverflow\.com'
+    - '(.*\.)?arxiv\.org'
+    - '(.*\.)?wikipedia\.org'
+    - 'docs\..*'
+    - '(.*\.)?habr\.com'
+
+engines:
+  - name: google
+    disabled: false
+    weight: 1.5
+  - name: brave
+    disabled: false
+    weight: 1.0
+    timeout: 3.0
+  - name: google cse
+    disabled: false
+    weight: 1.0
+  - name: yahoo
+    disabled: false
+    weight: 0.7
+  - name: wikipedia
+    disabled: false
+
+  - name: bing
+    disabled: true
+  - name: duckduckgo
+    disabled: true
+  - name: qwant
+    disabled: true
+  - name: startpage
+    disabled: true
+  - name: mojeek
+    disabled: true
+  - name: wikidata
+    disabled: true
+  - name: yandex
+    disabled: true
+
+  - name: stackoverflow
+    categories: [it]
+    disabled: false
+  - name: github
+    categories: [it]
+    disabled: false
+  - name: mdn
+    categories: [it]
+    disabled: false
+  - name: arch linux wiki
+    categories: [it]
+    disabled: false
+  - name: docker hub
+    categories: [it]
+    disabled: false
+  - name: youtube
+    disabled: false
